@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { MODEL_OPTIONS, type ChatUIMessage, type ModelKey } from './types';
 import { Answer } from './components/Answer';
 import { Composer } from './components/Composer';
 import { EmptyState, ProjectNote } from './components/EmptyState';
+
+const VoiceMode = lazy(() => import('./components/VoiceMode'));
 
 const transport = new DefaultChatTransport<ChatUIMessage>({ api: '/api/chat' });
 
@@ -37,6 +39,15 @@ export function App() {
   const { messages, sendMessage, status, stop, error, regenerate } = useChat<ChatUIMessage>({ transport });
   const busy = status === 'submitted' || status === 'streaming';
   const lastTurnRef = useRef<HTMLElement>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState(false); // the server has ElevenLabs configured
+  const [voiceOpen, setVoiceOpen] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/voice')
+      .then((r) => r.json() as Promise<{ enabled?: boolean }>)
+      .then((v) => setVoiceEnabled(v.enabled === true))
+      .catch(() => {}); // no voice button, the chat still works
+  }, []);
 
   const ask = (text: string) => void sendMessage({ text }, { body: { model } });
 
@@ -53,26 +64,43 @@ export function App() {
       <header className="border-b border-rule">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
           <p className="shrink-0 font-semibold tracking-[-0.01em]">Ask the AI SDK docs</p>
-          <label className="flex items-center gap-2 text-sm text-muted">
-            <span className="hidden sm:inline">{hint}</span>
-            <span className="sr-only">Model</span>
-            <select
-              value={model}
-              onChange={(e) => setModel(e.target.value as ModelKey)}
-              className="rounded-md border border-rule bg-surface px-2 py-1.5 text-ink"
-            >
-              {MODEL_OPTIONS.map((m) => (
-                <option key={m.key} value={m.key}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex items-center gap-3">
+            {voiceEnabled && (
+              <button
+                type="button"
+                onClick={() => setVoiceOpen((v) => !v)}
+                className="rounded-md border border-ink/30 px-3 py-1.5 text-sm font-medium hover:border-ink"
+              >
+                {voiceOpen ? 'Back to chat' : 'Voice'}
+              </button>
+            )}
+            {!voiceOpen && (
+              <label className="flex items-center gap-2 text-sm text-muted">
+                <span className="hidden sm:inline">{hint}</span>
+                <span className="sr-only">Model</span>
+                <select
+                  value={model}
+                  onChange={(e) => setModel(e.target.value as ModelKey)}
+                  className="rounded-md border border-rule bg-surface px-2 py-1.5 text-ink"
+                >
+                  {MODEL_OPTIONS.map((m) => (
+                    <option key={m.key} value={m.key}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8">
-        {turns.length === 0 ? (
+        {voiceOpen ? (
+          <Suspense fallback={<p className="py-10 text-muted">Loading voice mode…</p>}>
+            <VoiceMode />
+          </Suspense>
+        ) : turns.length === 0 ? (
           <EmptyState onAsk={ask} />
         ) : (
           <div className="py-8 sm:py-10">
@@ -117,7 +145,7 @@ export function App() {
 
       <footer className="sticky bottom-0 border-t border-rule bg-paper/95 backdrop-blur-sm">
         <div className="mx-auto max-w-6xl px-4 pt-3 pb-4 sm:px-8">
-          <Composer busy={busy} onAsk={ask} onStop={() => void stop()} />
+          {!voiceOpen && <Composer busy={busy} onAsk={ask} onStop={() => void stop()} />}
           <ProjectNote className="mt-3 hidden sm:block" />
         </div>
       </footer>

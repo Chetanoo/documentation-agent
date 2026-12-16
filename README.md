@@ -86,6 +86,8 @@ flowchart LR
 - **API.** Fastify, `POST /api/chat`. It speaks the AI SDK's UI message stream protocol, so the frontend uses `useChat` directly. The sources are sent as `source-url` parts before the answer starts. If the client disconnects, the model call is aborted.
 - **UI.** React + Vite. Each `[n]` in the answer is a footnote marker linked to its source in the margin; pointing at a marker highlights the source, and sources the answer didn't cite are faded.
 
+- **Voice (optional).** An ElevenLabs agent handles speech recognition, turn-taking and speech. Its one tool, `search_docs`, runs in the browser and calls `POST /api/voice/search`, the same retrieval as the chat. The agent's own LLM writes the spoken answer from those sources, so the eval scores above cover voice mode's retrieval, not its answers. The browser connects with a short-lived signed URL; the API key stays on the server.
+
 The project uses the AI SDK itself as its LLM client, through OpenRouter.
 
 ## What I learned
@@ -135,6 +137,8 @@ npm run dev:api          # http://127.0.0.1:3000
 cd web && npm install && npm run dev   # http://localhost:5173
 ```
 
+For voice mode, add `ELEVENLABS_API_KEY` to `.env`, run `npm run voice:setup`, add the `ELEVENLABS_AGENT_ID` it prints, and restart the API.
+
 From the terminal: `npm run ask -- "How do I stop a tool loop after 5 steps?" --model qwen`.
 
 Scripts read `.env` if it exists; variables already set in the environment take precedence, so a secrets manager works too.
@@ -155,7 +159,7 @@ evals/              Questions, frozen baseline runs (runs/ is gitignored)
 scripts/            Ingestion, embedding, evals, experiments, CLI client
 src/retrieval/      Vector, full-text and hybrid search
 src/rag/            Prompt, citation parsing, retrieval config, models
-src/api/            Fastify server and the /api/chat route
+src/api/            Fastify server, the /api/chat and /api/voice routes
 web/                React chat (Vite, Tailwind, useChat)
 docs/PROGRESS.md    Full lab notebook: decisions, every run, lessons
 ```

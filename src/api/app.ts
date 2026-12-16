@@ -4,10 +4,12 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { chatRoutes, type ChatDeps } from './chat.js';
+import { voiceRoutes, type VoiceDeps } from './voice.js';
 
-export type AppDeps = ChatDeps & {
-  ping: () => Promise<void>; // throws if the database is unreachable
-};
+export type AppDeps = ChatDeps &
+  VoiceDeps & {
+    ping: () => Promise<void>; // throws if the database is unreachable
+  };
 
 export type AppOptions = FastifyServerOptions & {
   webDist?: string | undefined; // built web app (web/dist) to serve; omit in development (Vite serves it)
@@ -19,7 +21,7 @@ export async function buildApp(deps: AppDeps, options: AppOptions = {}) {
   const { webDist, chatRateLimit = { max: 6, timeWindow: '1 minute' }, ...fastifyOptions } = options;
   const app = Fastify({ bodyLimit: 1_000_000, ...fastifyOptions });
 
-  // Limits are opt-in per route (only /api/chat costs money).
+  // Limits are opt-in per route (only the chat and voice routes cost money).
   await app.register(rateLimit, {
     global: false,
     errorResponseBuilder: (_request, context) => ({
@@ -44,6 +46,7 @@ export async function buildApp(deps: AppDeps, options: AppOptions = {}) {
   });
 
   await app.register(chatRoutes(deps, { rateLimit: chatRateLimit }));
+  await app.register(voiceRoutes(deps));
 
   if (webDist) {
     const root = path.resolve(webDist);

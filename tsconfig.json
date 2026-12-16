@@ -47,6 +47,8 @@
     "scripts/experiment-retrieval.ts",
     "scripts/eval-retrieval.ts",
     "scripts/ask-api.ts",
-    "scripts/experiment-rerank.ts"
+    "scripts/experiment-rerank.ts",
+    "scripts/export-contexts.ts",
+    "scripts/voice-setup.ts"
   ]
 }
